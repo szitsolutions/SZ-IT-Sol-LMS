@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@source "../../**/*.html";
+@source "../js/**/*.js";
+
+@theme {
+    --color-espresso: #1A100C;
+    --color-chocolate: #38231B;
+    --color-gold: #C6A66B;
+    --color-cream: #F3EDE5;
+}

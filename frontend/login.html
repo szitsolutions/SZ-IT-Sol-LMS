@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1A100C">
+    <title>Sign in | SZ IT Solutions LMS</title>
+    <script type="module" src="/assets/js/app.js"></script>
+</head>
+<body class="min-h-screen bg-cream text-espresso">
+    <main class="grid min-h-screen lg:grid-cols-2">
+        <section class="hidden flex-col justify-between bg-espresso p-12 text-cream lg:flex">
+            <a href="/index.html" class="text-sm font-bold uppercase tracking-[0.25em]"><span class="text-gold">SZ</span> IT Solutions</a>
+            <div class="max-w-lg">
+                <p class="text-sm font-semibold uppercase tracking-[0.25em] text-gold">Learning Management System</p>
+                <h1 class="mt-5 text-5xl font-semibold leading-tight">A better way to learn, teach and grow.</h1>
+                <p class="mt-6 text-lg text-cream/75">Securely access your courses, learning resources and progress.</p>
+            </div>
+            <p class="text-sm text-cream/60">© SZ IT Solutions</p>
+        </section>
+        <section class="flex items-center justify-center px-6 py-12">
+            <div class="w-full max-w-md">
+                <a class="text-sm font-bold uppercase tracking-[0.2em] text-chocolate lg:hidden" href="/index.html"><span class="text-gold">SZ</span> IT Solutions</a>
+                <h1 class="mt-8 text-3xl font-semibold">Welcome back</h1>
+                <p class="mt-2 text-chocolate">Sign in to continue to your learning workspace.</p>
+                <div id="notice" class="mt-6 hidden rounded-lg border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+                <form id="login-form" class="mt-7 space-y-5">
+                    <div>
+                        <label class="mb-2 block text-sm font-medium" for="email">Email address</label>
+                        <input class="w-full rounded-lg border border-chocolate/20 bg-white px-4 py-3 outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30" id="email" name="email" type="email" autocomplete="username" required>
+                    </div>
+                    <div>
+                        <label class="mb-2 block text-sm font-medium" for="password">Password</label>
+                        <input class="w-full rounded-lg border border-chocolate/20 bg-white px-4 py-3 outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30" id="password" name="password" type="password" autocomplete="current-password" required>
+                    </div>
+                    <button class="w-full rounded-lg bg-chocolate px-5 py-3 font-semibold text-cream transition hover:bg-espresso disabled:cursor-wait disabled:opacity-60" type="submit">Sign in</button>
+                </form>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
