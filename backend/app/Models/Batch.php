@@ -44,4 +44,9 @@ class Batch extends Model
     {
         return $this->hasMany(LearningResource::class);
     }
+
+    public function schedules()
+    {
+        return $this->hasMany(BatchSchedule::class);
+    }
 }

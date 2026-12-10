@@ -24,6 +24,7 @@ class User extends Authenticatable
         'password',
         'role',
         'status',
+        'identifier',
     ];
 
     /**
@@ -57,5 +58,15 @@ class User extends Authenticatable
     public function teachingBatches()
     {
         return $this->hasMany(Batch::class, 'trainer_id');
+    }
+
+    public function studentProfile()
+    {
+        return $this->hasOne(StudentProfile::class);
+    }
+
+    public function trainerProfile()
+    {
+        return $this->hasOne(TrainerProfile::class);
     }
 }

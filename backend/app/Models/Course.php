@@ -12,11 +12,16 @@ class Course extends Model
     use HasFactory;
 
     protected $fillable = [
-        'title', 'slug', 'description', 'learning_outcomes', 'duration_hours', 'status',
+        'title', 'slug', 'code', 'category_id', 'description', 'learning_outcomes', 'duration_hours', 'level', 'thumbnail', 'status',
     ];
 
     public function batches()
     {
         return $this->hasMany(Batch::class);
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(CourseCategory::class, 'category_id');
     }
 }

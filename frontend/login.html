@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="login">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1A100C">
     <title>Sign in | SZ IT Solutions LMS</title>
+    <link rel="stylesheet" href="/assets/css/app.css">
     <script type="module" src="/assets/js/app.js"></script>
 </head>
 <body class="min-h-screen bg-cream text-espresso">
@@ -31,7 +32,7 @@
                     </div>
                     <div>
                         <label class="mb-2 block text-sm font-medium" for="password">Password</label>
-                        <input class="w-full rounded-lg border border-chocolate/20 bg-white px-4 py-3 outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30" id="password" name="password" type="password" autocomplete="current-password" required>
+                        <div class="relative"><input class="w-full rounded-lg border border-chocolate/20 bg-white px-4 py-3 pr-16 outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30" id="password" name="password" type="password" autocomplete="current-password" required><button type="button" class="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-chocolate" data-toggle-pw>Show</button></div>
                     </div>
                     <button class="w-full rounded-lg bg-chocolate px-5 py-3 font-semibold text-cream transition hover:bg-espresso disabled:cursor-wait disabled:opacity-60" type="submit">Sign in</button>
                 </form>

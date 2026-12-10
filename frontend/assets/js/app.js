@@ -1,230 +1,104 @@
-import '../css/app.css';
+import { api, esc, json, qs, rolePages, toast } from './core.js';
+import { buildShell } from './shell.js';
+import { adminPages } from './pages-admin.js';
+import { trainerPages } from './pages-trainer.js';
+import { studentPages } from './pages-student.js';
+import { profilePage } from './pages-common.js';
 
-const rolePages = {
-    admin: '/admin/dashboard.html',
-    trainer: '/trainer/dashboard.html',
-    student: '/student/dashboard.html',
-};
+const pages = { ...adminPages, ...trainerPages, ...studentPages };
+const root = document.documentElement;
 
-const readCookie = (name) => {
-    const cookie = document.cookie.split('; ').find((item) => item.startsWith(`${name}=`));
-    return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : '';
-};
+async function boot() {
+    const { role, page } = root.dataset;
+    if (page === 'login') return initLogin();
+    if (page === 'index') return initIndex();
+    if (page === 'certificate') return initCertificate();
+    if (!role) return;
 
-async function api(path, options = {}) {
-    const headers = new Headers(options.headers || {});
-    headers.set('Accept', 'application/json');
-    if (options.body) headers.set('Content-Type', 'application/json');
-    const xsrfToken = readCookie('XSRF-TOKEN');
-    if (xsrfToken) headers.set('X-XSRF-TOKEN', xsrfToken);
-
-    const response = await fetch(path, {
-        ...options,
-        headers,
-        credentials: 'same-origin',
-    });
-
-    if (response.status === 204) return null;
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        const validationMessage = result.errors
-            ? Object.values(result.errors).flat()[0]
-            : result.message;
-        throw new Error(validationMessage || 'The request could not be completed.');
-    }
-
-    return result;
-}
-
-function showNotice(message, isError = false) {
-    const notice = document.querySelector('#notice');
-    if (!notice) return;
-    notice.textContent = message;
-    notice.classList.remove('hidden', 'border-red-300', 'bg-red-50', 'text-red-800', 'border-gold/40', 'bg-white');
-    notice.classList.add(...(isError
-        ? ['border-red-300', 'bg-red-50', 'text-red-800']
-        : ['border-gold/40', 'bg-white', 'text-chocolate']));
-}
-
-function escapeHtml(value = '') {
-    return String(value).replace(/[&<>"']/g, (char) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    })[char]);
-}
-
-function safeDriveUrl(value) {
+    const app = qs('#app');
+    app.innerHTML = '<div class="flex min-h-screen items-center justify-center"><div class="h-8 w-8 animate-spin rounded-full border-4 border-gold border-t-transparent" role="status" aria-label="Loading"></div></div>';
+    let user;
     try {
-        const url = new URL(value);
-        if (url.protocol === 'https:' && ['drive.google.com', 'docs.google.com'].includes(url.hostname)) {
-            return url.href;
-        }
-    } catch {
-        return null;
-    }
-
-    return null;
-}
-
-function renderTable(items, columns, emptyMessage) {
-    if (!items.length) return `<p class="text-sm text-chocolate/70">${escapeHtml(emptyMessage)}</p>`;
-
-    const headings = columns.map(([, title]) => `<th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-chocolate/70">${escapeHtml(title)}</th>`).join('');
-    const rows = items.map((item) => `<tr class="border-t border-cream">${columns.map(([key]) => `<td class="px-3 py-3 text-sm">${escapeHtml(item[key] ?? '')}</td>`).join('')}</tr>`).join('');
-    return `<div class="overflow-x-auto"><table class="w-full min-w-[380px]"><thead><tr>${headings}</tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-
-async function routeUser() {
-    try {
-        const { data: user } = await api('/api/user');
-        if (rolePages[user.role]) window.location.replace(rolePages[user.role]);
+        ({ data: user } = await api('/api/user'));
     } catch {
         window.location.replace('/login.html');
+        return;
     }
+    if (user.role !== role) { window.location.replace(rolePages[user.role] || '/login.html'); return; }
+
+    const main = buildShell(app, role, page === `${role}-profile` ? '' : page, user);
+    try {
+        if (page === `${role}-profile`) await profilePage({ main, role, user });
+        else if (pages[page]) await pages[page]({ main, user, role });
+        else main.innerHTML = '<p class="py-20 text-center text-chocolate/70">This page does not exist.</p>';
+    } catch (e) {
+        main.innerHTML = `<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">${esc(e.message)}</div>`;
+    }
+    document.title = `${(qs('h1', main)?.textContent || 'Dashboard')} | SZ IT Solutions LMS`;
 }
 
-async function handleLogin() {
-    const form = document.querySelector('#login-form');
-    if (!form) return;
+async function initIndex() {
+    try {
+        const { data: user } = await api('/api/user');
+        qsAll('[data-auth-link]').forEach((a) => { a.href = rolePages[user.role] || '/login.html'; a.textContent = 'Open my dashboard'; });
+    } catch { /* anonymous visitor */ }
+}
+const qsAll = (s) => [...document.querySelectorAll(s)];
+
+function initLogin() {
+    const form = qs('#login-form');
+    const notice = qs('#notice');
+    const show = (msg) => { notice.textContent = msg; notice.className = 'mt-6 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800'; };
+    api('/api/user').then(({ data }) => window.location.replace(rolePages[data.role] || '/login.html')).catch(() => {});
+    qs('[data-toggle-pw]')?.addEventListener('click', (e) => {
+        const input = qs('#password'); const hidden = input.type === 'password';
+        input.type = hidden ? 'text' : 'password'; e.currentTarget.textContent = hidden ? 'Hide' : 'Show';
+    });
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const button = form.querySelector('button[type="submit"]');
-        button.disabled = true;
+        const email = form.elements.email.value.trim(); const password = form.elements.password.value;
+        if (!email || !password) { show('Enter your email and password.'); return; }
+        button.disabled = true; button.textContent = 'Signing in…'; notice.className = 'hidden';
         try {
             await api('/sanctum/csrf-cookie');
-            const formData = new FormData(form);
-            const { data: user } = await api('/api/login', {
-                method: 'POST',
-                body: JSON.stringify({
-                    email: formData.get('email'),
-                    password: formData.get('password'),
-                }),
-            });
+            const { data: user } = await api('/api/login', { method: 'POST', body: json({ email, password }) });
             window.location.assign(rolePages[user.role] || '/login.html');
         } catch (error) {
-            showNotice(error.message, true);
-        } finally {
-            button.disabled = false;
+            show(error.status === 429 ? 'Too many attempts. Please wait a minute and try again.' : error.message);
+            button.disabled = false; button.textContent = 'Sign in';
         }
     });
 }
 
-async function verifyRole(role) {
-    try {
-        const { data: user } = await api('/api/user');
-        if (user.role !== role || !rolePages[user.role]) {
-            window.location.replace(rolePages[user.role] || '/login.html');
-            return null;
-        }
-        document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = user.name; });
-        return user;
-    } catch {
-        window.location.replace('/login.html');
-        return null;
-    }
-}
-
-async function loadAdminDashboard() {
-    if (!await verifyRole('admin')) return;
-    try {
-        const [summary, students, trainers, courses] = await Promise.all([
-            api('/api/admin/dashboard'),
-            api('/api/admin/students'),
-            api('/api/admin/trainers'),
-            api('/api/admin/courses'),
-        ]);
-        const metrics = [
-            ['Students', summary.data.students],
-            ['Trainers', summary.data.trainers],
-            ['Courses', summary.data.courses],
-            ['Batches', summary.data.batches],
-            ['Enrollments', summary.data.enrollments],
-        ];
-        document.querySelector('#metrics').innerHTML = metrics.map(([label, count]) => `
-            <article class="rounded-xl border border-gold/30 bg-white p-5 shadow-sm">
-                <h2 class="text-sm font-medium text-chocolate">${escapeHtml(label)}</h2>
-                <p class="mt-3 text-3xl font-semibold">${Number(count)}</p>
-            </article>`).join('');
-        document.querySelector('#students').innerHTML = renderTable(students.data, [['name', 'Name'], ['email', 'Email'], ['status', 'Status']], 'No students found.');
-        document.querySelector('#trainers').innerHTML = renderTable(trainers.data, [['name', 'Name'], ['email', 'Email'], ['status', 'Status']], 'No trainers found.');
-        document.querySelector('#course-list').innerHTML = renderTable(courses.data, [['title', 'Course'], ['status', 'Status'], ['duration_hours', 'Hours']], 'No courses found.');
-    } catch (error) {
-        showNotice(error.message, true);
-    }
-}
-
-async function loadTrainerDashboard() {
-    if (!await verifyRole('trainer')) return;
-    try {
-        const { data } = await api('/api/trainer/dashboard');
-        const container = document.querySelector('#batch-list');
-        if (!data.batches.length) {
-            container.innerHTML = '<p class="rounded-xl border border-gold/30 bg-white p-5 text-sm text-chocolate">No batches are currently assigned to you.</p>';
-            return;
-        }
-        container.innerHTML = data.batches.map((batch) => `
-            <article class="rounded-xl border border-gold/30 bg-white p-5 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-wide text-gold">${escapeHtml(batch.course?.title || 'Course')}</p>
-                <h2 class="mt-2 text-lg font-semibold">${escapeHtml(batch.name)}</h2>
-                <p class="mt-3 text-sm text-chocolate">${Number(batch.enrollments_count)} active students</p>
-                <p class="mt-1 text-sm text-chocolate">${escapeHtml(batch.starts_at || 'Schedule not set')}</p>
-            </article>`).join('');
-    } catch (error) {
-        showNotice(error.message, true);
-    }
-}
-
-async function loadStudentDashboard() {
-    if (!await verifyRole('student')) return;
-    try {
-        const { data } = await api('/api/student/dashboard');
-        const container = document.querySelector('#enrollment-list');
-        if (!data.enrollments.length) {
-            container.innerHTML = '<p class="rounded-xl border border-gold/30 bg-white p-5 text-sm text-chocolate">You do not have an active enrollment yet. Contact your administrator for assistance.</p>';
-            return;
-        }
-        container.innerHTML = data.enrollments.map((enrollment) => {
-            const course = enrollment.batch?.course;
-            const resources = enrollment.batch?.resources || [];
-            const links = resources.map((resource) => {
-                const url = safeDriveUrl(resource.drive_url);
-                const title = escapeHtml(resource.title);
-                return `<li>${url
-                    ? `<a class="break-words text-sm text-chocolate underline decoration-gold underline-offset-4 hover:text-espresso" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${title}</a>`
-                    : `<span class="text-sm">${title} (link unavailable)</span>`}</li>`;
-            }).join('');
-            return `<article class="rounded-xl border border-gold/30 bg-white p-5 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-wide text-gold">${escapeHtml(enrollment.batch?.name || 'Batch')}</p>
-                <h2 class="mt-2 text-lg font-semibold">${escapeHtml(course?.title || 'Course')}</h2>
-                <p class="mt-2 text-sm text-chocolate">${escapeHtml(course?.description || 'Course description will appear here.')}</p>
-                <h3 class="mt-5 text-sm font-semibold">Learning resources</h3>
-                ${links ? `<ul class="mt-2 space-y-2">${links}</ul><p class="mt-3 text-xs text-chocolate/70">Google Drive access depends on the owner’s sharing permissions.</p>` : '<p class="mt-2 text-sm text-chocolate/70">No published resources yet.</p>'}
-            </article>`;
-        }).join('');
-    } catch (error) {
-        showNotice(error.message, true);
-    }
-}
-
-function handleLogout() {
-    document.querySelectorAll('[data-logout]').forEach((button) => {
-        button.addEventListener('click', async () => {
-            button.disabled = true;
-            try {
-                await api('/api/logout', { method: 'POST', body: '{}' });
-                window.location.assign('/login.html');
-            } catch (error) {
-                showNotice(error.message, true);
-                button.disabled = false;
-            }
-        });
+async function initCertificate() {
+    const box = qs('#certificate');
+    const params = new URLSearchParams(window.location.search);
+    const id = (params.get('id') || '').trim();
+    qs('#verify-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const value = qs('#verify-id').value.trim();
+        if (value) window.location.search = `?id=${encodeURIComponent(value)}`;
     });
+    if (!id) { box.innerHTML = '<p class="text-center text-chocolate/70">Enter a certificate ID above to verify it.</p>'; return; }
+    qs('#verify-id').value = id;
+    try {
+        const { data } = await api(`/api/certificates/verify?identifier=${encodeURIComponent(id)}`);
+        const issued = new Date(data.issued_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+        box.innerHTML = `<div class="mx-auto max-w-3xl rounded-2xl border-[10px] border-double border-gold bg-white p-8 text-center shadow-xl sm:p-14" data-cert>
+            <p class="text-xs font-bold uppercase tracking-[0.35em] text-gold">SZ IT Solutions</p>
+            <h1 class="mt-4 text-3xl font-semibold tracking-tight sm:text-5xl">Certificate of Completion</h1>
+            <p class="mt-8 text-sm text-chocolate/70">This is to certify that</p>
+            <p class="mt-3 border-b border-gold/60 pb-3 text-3xl font-semibold sm:text-4xl">${esc(data.student_name)}</p>
+            <p class="mt-6 text-sm text-chocolate/70">has successfully completed the course</p>
+            <p class="mt-2 text-xl font-semibold sm:text-2xl">${esc(data.course_title ?? 'Course')}</p>
+            <div class="mt-10 flex flex-wrap items-end justify-between gap-4 text-left text-sm"><div><p class="text-chocolate/60">Date of issue</p><p class="font-semibold">${esc(issued)}</p></div><div class="text-right"><p class="text-chocolate/60">Certificate ID</p><p class="font-mono font-semibold">${esc(data.identifier)}</p></div></div>
+            <p class="mt-8 inline-flex items-center gap-2 rounded-full bg-emerald-100 px-4 py-1 text-xs font-semibold text-emerald-800">✓ Verified authentic</p></div>
+            <div class="mt-6 text-center print:hidden"><button class="btn-primary" id="print-cert">Print / Save as PDF</button></div>`;
+        qs('#print-cert').addEventListener('click', () => window.print());
+    } catch (e) {
+        box.innerHTML = `<div class="mx-auto max-w-lg rounded-xl border border-red-200 bg-red-50 p-6 text-center text-red-800" role="alert"><p class="font-semibold">Certificate not found</p><p class="mt-1 text-sm">${e.status === 404 ? 'No valid certificate matches this ID. It may be mistyped or revoked.' : esc(e.message)}</p></div>`;
+    }
 }
 
-handleLogin();
-handleLogout();
-
-const role = document.documentElement.dataset.role;
-if (role === 'admin') loadAdminDashboard();
-if (role === 'trainer') loadTrainerDashboard();
-if (role === 'student') loadStudentDashboard();
-if (document.body.dataset.landing === 'true') routeUser();
+boot();

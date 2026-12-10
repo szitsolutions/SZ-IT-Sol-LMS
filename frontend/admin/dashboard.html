@@ -1,47 +1,16 @@
 <!doctype html>
-<html lang="en" data-role="admin">
+<html lang="en" data-role="admin" data-page="admin-dashboard">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1A100C">
-    <title>Admin Dashboard | SZ IT Solutions LMS</title>
+    <meta name="robots" content="noindex">
+    <title>Dashboard | SZ IT Solutions LMS</title>
+    <link rel="stylesheet" href="/assets/css/app.css">
     <script type="module" src="/assets/js/app.js"></script>
 </head>
 <body class="min-h-screen bg-cream text-espresso">
-    <header class="bg-espresso text-cream">
-        <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
-            <a href="/index.html" class="font-bold tracking-wide"><span class="text-gold">SZ</span> IT Solutions <span class="font-normal text-cream/70">/ LMS</span></a>
-            <div class="flex items-center gap-4"><span class="hidden text-sm sm:inline" data-user-name></span><button class="rounded-lg border border-gold/60 px-4 py-2 text-sm hover:bg-white/10" data-logout>Sign out</button></div>
-        </div>
-    </header>
-    <div class="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[230px_1fr]">
-        <aside class="rounded-xl bg-chocolate p-4 text-cream">
-            <p class="px-3 pb-3 text-xs font-semibold uppercase tracking-widest text-gold">Administration</p>
-            <nav class="flex gap-2 overflow-x-auto lg:flex-col" aria-label="Admin navigation">
-                <a class="whitespace-nowrap rounded-lg bg-white/10 px-3 py-2 text-sm" href="/admin/dashboard.html">Overview</a>
-                <a class="whitespace-nowrap rounded-lg px-3 py-2 text-sm hover:bg-white/10" href="#people">People</a>
-                <a class="whitespace-nowrap rounded-lg px-3 py-2 text-sm hover:bg-white/10" href="#courses">Courses</a>
-            </nav>
-        </aside>
-        <main class="min-w-0">
-            <div class="mb-6">
-                <p class="text-sm font-medium text-chocolate">Administrator workspace</p>
-                <h1 class="mt-1 text-3xl font-semibold">Dashboard</h1>
-            </div>
-            <div id="notice" class="mb-5 hidden rounded-lg border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
-            <section id="metrics" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="LMS summary"></section>
-            <section id="people" class="mt-8 grid gap-6 xl:grid-cols-2">
-                <div class="rounded-xl border border-gold/30 bg-white p-5 shadow-sm">
-                    <h2 class="text-lg font-semibold">Students</h2><div id="students" class="mt-4"></div>
-                </div>
-                <div class="rounded-xl border border-gold/30 bg-white p-5 shadow-sm">
-                    <h2 class="text-lg font-semibold">Trainers</h2><div id="trainers" class="mt-4"></div>
-                </div>
-            </section>
-            <section id="courses" class="mt-6 rounded-xl border border-gold/30 bg-white p-5 shadow-sm">
-                <h2 class="text-lg font-semibold">Courses</h2><div id="course-list" class="mt-4"></div>
-            </section>
-        </main>
-    </div>
+    <div id="app"></div>
+    <noscript><p class="p-8 text-center">JavaScript is required to use the LMS.</p></noscript>
 </body>
 </html>

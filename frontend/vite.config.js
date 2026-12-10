@@ -1,12 +1,23 @@
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { readdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 
-const frontendRoot = fileURLToPath(new URL('.', import.meta.url));
+const root = fileURLToPath(new URL('.', import.meta.url));
+
+// Every HTML page in the frontend becomes a build entry automatically.
+const pages = Object.fromEntries([
+    ['index', resolve(root, 'index.html')],
+    ['login', resolve(root, 'login.html')],
+    ['certificate', resolve(root, 'certificate.html')],
+    ...['admin', 'trainer', 'student'].flatMap((dir) => readdirSync(resolve(root, dir))
+        .filter((file) => file.endsWith('.html'))
+        .map((file) => [`${dir}-${file.replace('.html', '')}`, resolve(root, dir, file)])),
+]);
 
 export default defineConfig({
-    root: frontendRoot,
+    root,
     plugins: [tailwindcss()],
     server: {
         host: '127.0.0.1',
@@ -17,17 +28,9 @@ export default defineConfig({
         },
     },
     build: {
-        outDir: resolve(frontendRoot, '../backend/public'),
+        outDir: resolve(root, '../backend/public'),
         emptyOutDir: false,
         assetsDir: 'assets/build',
-        rollupOptions: {
-            input: {
-                index: resolve(frontendRoot, 'index.html'),
-                login: resolve(frontendRoot, 'login.html'),
-                adminDashboard: resolve(frontendRoot, 'admin/dashboard.html'),
-                trainerDashboard: resolve(frontendRoot, 'trainer/dashboard.html'),
-                studentDashboard: resolve(frontendRoot, 'student/dashboard.html'),
-            },
-        },
+        rollupOptions: { input: pages },
     },
 });

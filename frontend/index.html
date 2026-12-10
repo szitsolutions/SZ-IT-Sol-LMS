@@ -1,20 +1,66 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="index">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1A100C">
     <title>SZ IT Solutions LMS</title>
+    <link rel="stylesheet" href="/assets/css/app.css">
     <script type="module" src="/assets/js/app.js"></script>
 </head>
 <body class="min-h-screen bg-cream text-espresso" data-landing="true">
-    <main class="mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-6 py-16">
-        <p class="mb-4 text-sm font-semibold uppercase tracking-[0.3em] text-chocolate">SZ IT Solutions</p>
-        <h1 class="max-w-3xl text-4xl font-semibold leading-tight sm:text-6xl">Learning with purpose.<br><span class="text-gold">Growing with confidence.</span></h1>
-        <p class="mt-6 max-w-xl text-lg text-chocolate">Your learning workspace for courses, resources and progress.</p>
-        <div class="mt-10 flex flex-wrap gap-4">
-            <a class="rounded-lg bg-chocolate px-6 py-3 font-semibold text-cream shadow-sm hover:bg-espresso focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold" href="/login.html">Sign in</a>
-        </div>
+    <header class="border-b border-chocolate/10">
+        <nav class="mx-auto flex max-w-7xl items-center justify-between px-6 py-5" aria-label="Main navigation">
+            <a class="text-sm font-bold uppercase tracking-[0.2em] text-espresso" href="/" aria-label="SZ IT Solutions LMS home">
+                <span class="text-gold">SZ</span> IT Solutions <span class="font-medium tracking-normal text-chocolate/70">/ LMS</span>
+            </a>
+            <div class="flex items-center gap-6">
+                <a class="hidden text-sm font-medium text-chocolate hover:text-espresso sm:inline" href="#learning">Learning experience</a>
+                <a class="rounded-lg bg-chocolate px-5 py-3 text-sm font-semibold text-cream transition hover:bg-espresso focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold" href="/login.html" data-auth-link>Sign in</a>
+            </div>
+        </nav>
+    </header>
+    <main>
+        <section class="mx-auto grid max-w-7xl items-center gap-12 px-6 py-16 sm:py-24 lg:grid-cols-2">
+            <div>
+                <p class="mb-5 text-xs font-bold uppercase tracking-[0.25em] text-chocolate">Learning Management System</p>
+                <h1 class="max-w-3xl text-4xl font-semibold leading-tight sm:text-6xl">Learning with purpose.<br><span class="text-gold">Growing with confidence.</span></h1>
+                <p class="mt-6 max-w-xl text-lg leading-8 text-chocolate">A focused learning space for your courses, resources and progress, designed to help every learner move forward.</p>
+                <div class="mt-9 flex flex-wrap items-center gap-4">
+                    <a class="rounded-lg bg-chocolate px-6 py-3 font-semibold text-cream shadow-sm transition hover:bg-espresso focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold" href="/login.html" data-auth-link>Enter your workspace</a>
+                    <a class="rounded-lg border border-chocolate/20 px-6 py-3 font-semibold text-chocolate transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold" href="#learning">Discover the experience</a>
+                </div>
+                <p class="mt-8 text-sm text-chocolate/70">One workspace for learners, trainers and administrators.</p>
+            </div>
+            <div class="rounded-2xl bg-espresso p-6 text-cream shadow-sm sm:p-8">
+                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-gold">Your learning journey</p>
+                <h2 class="mt-4 text-2xl font-semibold">Everything you need to keep moving.</h2>
+                <div class="mt-8 space-y-4">
+                    <article class="flex items-start gap-4 rounded-xl border border-gold/30 bg-white/10 p-4">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold font-bold text-espresso" aria-hidden="true">01</span>
+                        <div><h3 class="font-semibold">Learn with structure</h3><p class="mt-1 text-sm leading-6 text-cream/75">Find your courses and learning materials in one organized place.</p></div>
+                    </article>
+                    <article class="flex items-start gap-4 rounded-xl border border-gold/30 bg-white/10 p-4">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold font-bold text-espresso" aria-hidden="true">02</span>
+                        <div><h3 class="font-semibold">Stay connected</h3><p class="mt-1 text-sm leading-6 text-cream/75">Keep up with trainer guidance, class updates and assignments.</p></div>
+                    </article>
+                    <article class="flex items-start gap-4 rounded-xl border border-gold/30 bg-white/10 p-4">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold font-bold text-espresso" aria-hidden="true">03</span>
+                        <div><h3 class="font-semibold">See your progress</h3><p class="mt-1 text-sm leading-6 text-cream/75">Review attendance, assessments and achievements as you grow.</p></div>
+                    </article>
+                </div>
+            </div>
+        </section>
+        <section id="learning" class="border-t border-chocolate/10 bg-white">
+            <div class="mx-auto grid max-w-7xl gap-8 px-6 py-14 sm:grid-cols-3 sm:py-16">
+                <article><h2 class="font-semibold">For students</h2><p class="mt-2 text-sm leading-6 text-chocolate">Access course resources, assignments, quizzes and certificates.</p></article>
+                <article><h2 class="font-semibold">For trainers</h2><p class="mt-2 text-sm leading-6 text-chocolate">Support your batches with learning materials and class updates.</p></article>
+                <article><h2 class="font-semibold">For administrators</h2><p class="mt-2 text-sm leading-6 text-chocolate">Manage learning operations through a role-based workspace.</p></article>
+            </div>
+        </section>
     </main>
+    <footer class="mx-auto max-w-7xl px-6 py-6 text-sm text-chocolate/70">
+        <p>&copy; SZ IT Solutions. Learning with purpose.</p>
+    </footer>
 </body>
 </html>
