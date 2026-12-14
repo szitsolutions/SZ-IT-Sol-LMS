@@ -22,8 +22,7 @@ export class ApiError extends Error {
 export async function api(path, options = {}) {
     const headers = new Headers(options.headers || {});
     headers.set('Accept', 'application/json');
-    const isForm = options.body instanceof FormData;
-    if (options.body && !isForm) headers.set('Content-Type', 'application/json');
+    if (options.body) headers.set('Content-Type', 'application/json');
     const xsrf = readCookie('XSRF-TOKEN');
     if (xsrf) headers.set('X-XSRF-TOKEN', xsrf);
 
@@ -36,7 +35,7 @@ export async function api(path, options = {}) {
     if (response.status === 204) return null;
     const result = await response.json().catch(() => ({}));
     if (response.status === 401 && !path.includes('/api/login')) {
-        window.location.replace('/login.html');
+        if (document.documentElement.dataset.page !== 'login') window.location.replace('/login.html');
         throw new ApiError('Your session has expired.', 401);
     }
     if (!response.ok) {

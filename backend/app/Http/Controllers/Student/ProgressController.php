@@ -9,8 +9,6 @@ use App\Models\Submission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProgressController extends Controller
 {
@@ -82,14 +80,6 @@ class ProgressController extends Controller
             'items' => $items,
             'average_percentage' => $items->isNotEmpty() ? round($items->avg('percentage'), 1) : null,
         ]]);
-    }
-
-    public function downloadSubmission(Request $request, Submission $submission): StreamedResponse
-    {
-        abort_unless($submission->student_id === $request->user()->id, 403);
-        abort_unless($submission->file_path && Storage::disk('local')->exists($submission->file_path), 404);
-
-        return Storage::disk('local')->download($submission->file_path, $submission->file_name ?: 'submission');
     }
 
     private function authorizeResource(Request $request, LearningResource $resource): void

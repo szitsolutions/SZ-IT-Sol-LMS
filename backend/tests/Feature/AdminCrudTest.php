@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Batch;
 use App\Models\Course;
+use App\Models\Enrollment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -102,6 +103,114 @@ class AdminCrudTest extends TestCase
             'batch_id' => $batch->id,
             'student_id' => $student->id,
         ])->assertUnprocessable();
+    }
+
+    public function test_moving_active_enrollment_to_full_batch_is_rejected(): void
+    {
+        $admin = $this->admin();
+        $course = Course::create([
+        'title' => 'Capacity Course',
+        'slug' => 'capacity-'.uniqid(),
+        'status' => 'active',
+        ]);
+        $source = Batch::create([
+        'course_id' => $course->id,
+        'name' => 'Source',
+        'slug' => 'source',
+        'capacity' => 2,
+        'status' => 'active',
+        ]);
+        $target = Batch::create([
+        'course_id' => $course->id,
+        'name' => 'Target',
+        'slug' => 'target',
+        'capacity' => 1,
+        'status' => 'active',
+        ]);
+        $student = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $otherStudent = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $enrollment = Enrollment::create(['batch_id' => $source->id, 'student_id' => $student->id, 'status' => 'active']);
+        Enrollment::create(['batch_id' => $target->id, 'student_id' => $otherStudent->id, 'status' => 'active']);
+
+        $this->actingAs($admin)->putJson("/api/admin/manage/enrollments/{$enrollment->id}", [
+        'batch_id' => $target->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+        ])->assertUnprocessable()
+        ->assertJsonValidationErrors('batch_id');
+
+        $this->assertSame($source->id, $enrollment->fresh()->batch_id);
+    }
+
+    public function test_reactivating_withdrawn_enrollment_in_full_batch_is_rejected(): void
+    {
+        $admin = $this->admin();
+        $course = Course::create([
+        'title' => 'Reactivation Course',
+        'slug' => 'reactivation-'.uniqid(),
+        'status' => 'active',
+        ]);
+        $batch = Batch::create([
+        'course_id' => $course->id,
+        'name' => 'Full Batch',
+        'slug' => 'full',
+        'capacity' => 1,
+        'status' => 'active',
+        ]);
+        $student = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $otherStudent = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $withdrawn = Enrollment::create(['batch_id' => $batch->id, 'student_id' => $student->id, 'status' => 'withdrawn']);
+        Enrollment::create(['batch_id' => $batch->id, 'student_id' => $otherStudent->id, 'status' => 'active']);
+
+        $this->actingAs($admin)->putJson("/api/admin/manage/enrollments/{$withdrawn->id}", [
+        'batch_id' => $batch->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+        ])->assertUnprocessable()
+        ->assertJsonValidationErrors('batch_id');
+
+        $this->assertSame('withdrawn', $withdrawn->fresh()->status);
+    }
+
+    public function test_moving_and_reactivating_enrollment_when_capacity_is_available(): void
+    {
+        $admin = $this->admin();
+        $course = Course::create([
+        'title' => 'Available Capacity Course',
+        'slug' => 'available-'.uniqid(),
+        'status' => 'active',
+        ]);
+        $source = Batch::create([
+        'course_id' => $course->id,
+        'name' => 'Source',
+        'slug' => 'source',
+        'capacity' => 2,
+        'status' => 'active',
+        ]);
+        $target = Batch::create([
+        'course_id' => $course->id,
+        'name' => 'Target',
+        'slug' => 'target',
+        'capacity' => 1,
+        'status' => 'active',
+        ]);
+        $student = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $enrollment = Enrollment::create(['batch_id' => $source->id, 'student_id' => $student->id, 'status' => 'active']);
+
+        $this->actingAs($admin)->putJson("/api/admin/manage/enrollments/{$enrollment->id}", [
+        'batch_id' => $target->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+        ])->assertOk();
+        $this->assertSame($target->id, $enrollment->fresh()->batch_id);
+
+        $enrollment->update(['status' => 'withdrawn']);
+        $this->actingAs($admin)->putJson("/api/admin/manage/enrollments/{$enrollment->id}", [
+        'batch_id' => $target->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+        ])->assertOk();
+        $this->assertSame('active', $enrollment->fresh()->status);
     }
 
     public function test_trainer_cannot_use_admin_crud_routes(): void

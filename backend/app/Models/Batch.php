@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\BatchFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,6 +19,19 @@ class Batch extends Model
     protected function casts(): array
     {
         return ['starts_at' => 'datetime', 'ends_at' => 'datetime'];
+    }
+
+    public function scopeFinished(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $query) => $query
+            ->whereIn('status', ['completed', 'archived'])
+            ->orWhere('ends_at', '<=', now()));
+    }
+
+    public function isFinished(): bool
+    {
+        return in_array($this->status, ['completed', 'archived'], true)
+            || ($this->ends_at !== null && $this->ends_at->isPast());
     }
 
     public function course()

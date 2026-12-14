@@ -26,7 +26,7 @@ export const navs = {
     admin: [
         ['Overview', [['admin-dashboard', 'Dashboard', 'home', '/admin/dashboard.html'], ['admin-reports', 'Reports', 'chart', '/admin/reports.html']]],
         ['People', [['admin-students', 'Students', 'users', '/admin/students.html'], ['admin-trainers', 'Trainers', 'teacher', '/admin/trainers.html']]],
-        ['Academics', [['admin-courses', 'Courses', 'book', '/admin/courses.html'], ['admin-batches', 'Batches', 'layers', '/admin/batches.html'], ['admin-enrollments', 'Enrollments', 'link', '/admin/enrollments.html'], ['admin-certificates', 'Certificates', 'award', '/admin/certificates.html']]],
+        ['Academics', [['admin-courses', 'Courses', 'book', '/admin/courses.html'], ['admin-batches', 'Batches', 'layers', '/admin/batches.html'], ['admin-enrollments', 'Enrollments', 'link', '/admin/enrollments.html'], ['admin-approvals', 'Result approvals', 'results', '/admin/approvals.html'], ['admin-certificates', 'Certificates', 'award', '/admin/certificates.html']]],
         ['Operations', [['admin-fees', 'Fees & payments', 'cash', '/admin/fees.html'], ['admin-announcements', 'Announcements', 'megaphone', '/admin/announcements.html'], ['admin-settings', 'Settings & audit', 'gear', '/admin/settings.html']]],
     ],
     trainer: [
@@ -42,7 +42,7 @@ const profileLinks = { admin: '/admin/profile.html', trainer: '/trainer/profile.
 const roleLabel = { admin: 'Administrator', trainer: 'Trainer', student: 'Student' };
 
 export function buildShell(root, role, pageKey, user) {
-    const nav = navs[role].map(([group, items]) => `<p class="mb-1 mt-5 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold/70">${esc(group)}</p>${items.map(([key, label, ic, href]) => `<a href="${href}" ${key === pageKey ? 'aria-current="page"' : ''} class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${key === pageKey ? 'bg-gold/15 font-semibold text-gold' : 'text-cream/80 hover:bg-white/5 hover:text-cream'}">${icon(I[ic])}<span>${esc(label)}</span></a>`).join('')}`).join('');
+    const nav = navs[role].map(([group, items]) => `<p class="mb-1 mt-5 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold/70">${esc(group)}</p>${items.map(([key, label, ic, href]) => `<a href="${href}" ${key === pageKey ? 'aria-current="page"' : ''} class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${key === pageKey ? 'bg-gold/15 font-semibold text-gold' : 'text-cream/80 hover:bg-white/5 hover:text-cream'}">${icon(I[ic])}<span class="flex-1">${esc(label)}</span>${key === 'admin-approvals' ? '<span class="hidden min-w-5 rounded-full bg-gold px-1.5 text-center text-[10px] font-bold leading-5 text-espresso" data-approval-count></span>' : ''}</a>`).join('')}`).join('');
     const initials = user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
     root.innerHTML = `<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[200] focus:rounded focus:bg-gold focus:px-3 focus:py-2">Skip to content</a>
@@ -75,8 +75,24 @@ export function buildShell(root, role, pageKey, user) {
         window.location.replace('/login.html');
     });
     setupNotifications(root);
+    if (role === 'admin') setupApprovalCount(root);
 
     return qs('#main', root);
+}
+
+function setupApprovalCount(root) {
+    const badge = qs('[data-approval-count]', root);
+    const load = async () => {
+        try {
+            const { data } = await api('/api/admin/final-results/pending-count');
+            badge.textContent = data.count > 99 ? '99+' : String(data.count);
+            badge.classList.toggle('hidden', data.count === 0);
+        } catch (err) {
+            toast(err.message, 'error');
+        }
+    };
+    load();
+    setInterval(load, 60000);
 }
 
 function setupNotifications(root) {

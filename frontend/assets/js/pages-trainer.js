@@ -48,6 +48,66 @@ export const trainerPages = {
         } catch (e) { main.innerHTML = pageHeader('My students') + errorState(e.message); }
     },
 
+    async 'trainer-final-results'({ main }) {
+        const draw = async () => {
+            main.innerHTML = pageHeader('Final results', 'Submit one result for each student after a batch is finished.') + skeleton(4);
+            try {
+                const { data: batches } = await api('/api/trainer/final-results');
+                main.innerHTML = pageHeader('Final results', 'Submit one result for each student after a batch is finished.') + (batches.length
+                    ? batches.map((batch) => `<section class="card mb-6 overflow-hidden" data-batch="${esc(batch.id)}">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-chocolate/10 px-5 py-4">
+                            <div><h2 class="font-semibold">${esc(batch.name)} <span class="font-normal text-chocolate/60">· ${esc(batch.course ?? '')}</span></h2><p class="text-xs text-chocolate/60">Finished ${esc(fmtDate(batch.ends_at))} · ${batch.students.length} students</p></div>
+                            <button class="btn-primary btn-sm" data-submit-all ${batch.students.some((s) => s.result?.status !== 'approved') ? '' : 'disabled'}>Submit all</button>
+                        </div>
+                        <div class="grid gap-4 p-4 sm:grid-cols-2">${batch.students.map((student) => {
+                            const result = student.result;
+                            const locked = result?.status === 'approved';
+                            return `<article class="rounded-lg border border-chocolate/10 p-4" data-student="${esc(student.student_id)}">
+                                <div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="font-semibold">${esc(student.name)}</h3><p class="text-xs text-chocolate/60">${esc(student.identifier ?? '')} · ${esc(student.enrollment_status)}</p></div>${result ? badge(result.status) : badge('not submitted')}</div>
+                                ${result?.review_note ? `<p class="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">Admin note: ${esc(result.review_note)}</p>` : ''}
+                                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                                    <label class="text-xs font-medium text-chocolate/70">Outcome<select class="input mt-1" data-outcome ${locked ? 'disabled' : ''}><option value="pass" ${result?.outcome === 'pass' ? 'selected' : ''}>Pass</option><option value="fail" ${result?.outcome === 'fail' ? 'selected' : ''}>Fail</option></select></label>
+                                    <label class="text-xs font-medium text-chocolate/70">Percentage<input class="input mt-1" data-percentage type="number" min="0" max="100" step="0.01" value="${esc(result?.percentage ?? '')}" ${locked ? 'disabled' : ''}></label>
+                                    <label class="text-xs font-medium text-chocolate/70">Grade<input class="input mt-1" data-grade maxlength="50" value="${esc(result?.grade ?? '')}" ${locked ? 'disabled' : ''}></label>
+                                    <label class="text-xs font-medium text-chocolate/70 sm:col-span-2">Remarks<textarea class="input mt-1" data-remarks rows="2" maxlength="5000" ${locked ? 'disabled' : ''}>${esc(result?.remarks ?? '')}</textarea></label>
+                                </div>
+                                ${locked ? '<p class="mt-3 text-xs text-emerald-800">Approved results are locked.</p>' : '<button class="btn-ghost btn-sm mt-3" data-submit-one>Submit result</button>'}
+                            </article>`;
+                        }).join('')}</div>
+                    </section>`).join('')
+                    : `<div class="card">${emptyState('No finished batches', 'Your batches and eligible students will appear here once a batch is archived or its end date has passed.')}</div>`);
+            } catch (e) {
+                main.innerHTML = pageHeader('Final results') + errorState(e.message);
+            }
+        };
+        const values = (row) => ({
+            student_id: Number(row.dataset.student),
+            outcome: qs('[data-outcome]', row).value,
+            percentage: qs('[data-percentage]', row).value || null,
+            grade: qs('[data-grade]', row).value.trim() || null,
+            remarks: qs('[data-remarks]', row).value.trim() || null,
+        });
+        on(main, 'click', '[data-submit-one]', async (e, button) => {
+            const row = button.closest('[data-student]');
+            const batch = button.closest('[data-batch]');
+            button.disabled = true;
+            try {
+                await api('/api/trainer/final-results', { method: 'POST', body: json({ batch_id: Number(batch.dataset.batch), ...values(row) }) });
+                toast('Final result submitted for approval.'); await draw();
+            } catch (err) { toast(err.message, 'error'); button.disabled = false; }
+        });
+        on(main, 'click', '[data-submit-all]', async (e, button) => {
+            const batch = button.closest('[data-batch]');
+            const results = qsa('[data-student]', batch).filter((row) => !row.querySelector('[data-outcome]').disabled).map(values);
+            button.disabled = true;
+            try {
+                await api('/api/trainer/final-results/submit-all', { method: 'POST', body: json({ batch_id: Number(batch.dataset.batch), results }) });
+                toast('All eligible results submitted for approval.'); await draw();
+            } catch (err) { toast(err.message, 'error'); button.disabled = false; }
+        });
+        await draw();
+    },
+
     'trainer-attendance'({ main }) {
         const markSheet = async (session, reload) => {
             const modal = openModal({ title: `${session.title} — ${fmtDate(session.session_date)}`, size: 'max-w-2xl', body: skeleton(4) });
@@ -103,7 +163,7 @@ export const trainerPages = {
                 const subs = data.submissions || [];
                 modal.body.innerHTML = subs.length ? renderTable([
                     { label: 'Student', html: (s) => esc(s.student?.name ?? '—') }, { label: 'Submitted', html: (s) => fmtDateTime(s.submitted_at) },
-                    { label: 'Work', html: (s) => [s.submission_text ? `<span title="${esc(s.submission_text)}">${esc(s.submission_text.slice(0, 60))}${s.submission_text.length > 60 ? '…' : ''}</span>` : '', safeUrl(s.drive_url) ? `<a class="underline" target="_blank" rel="noopener noreferrer" href="${esc(safeUrl(s.drive_url))}">Link</a>` : '', s.file_path ? `<a class="underline" href="/api/trainer/submissions/${s.id}/download">${esc(s.file_name ?? 'Download')}</a>` : ''].filter(Boolean).join('<br>') || '—' },
+                    { label: 'Work', html: (s) => [s.submission_text ? `<span title="${esc(s.submission_text)}">${esc(s.submission_text.slice(0, 60))}${s.submission_text.length > 60 ? '…' : ''}</span>` : '', safeUrl(s.drive_url) ? `<a class="underline" target="_blank" rel="noopener noreferrer" href="${esc(safeUrl(s.drive_url))}">Drive link</a>` : '', s.file_path ? `<span class="text-xs text-chocolate/60">Legacy file: ${esc(s.file_name ?? 'unavailable')}</span>` : ''].filter(Boolean).join('<br>') || '—' },
                     { label: 'Status', html: (s) => badge(s.status) }, { label: 'Marks', html: (s) => (s.marks === null ? '—' : `${s.marks} / ${data.total_marks}`) },
                     { label: '', html: (s) => `<button class="btn-ghost btn-sm" data-grade="${s.id}">${s.marks === null ? 'Grade' : 'Re-grade'}</button>` },
                 ], subs) : emptyState('No submissions yet');

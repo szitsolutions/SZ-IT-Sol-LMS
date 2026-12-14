@@ -10,8 +10,6 @@ use App\Models\LearningResource;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ExtendedModulesTest extends TestCase
@@ -97,20 +95,44 @@ class ExtendedModulesTest extends TestCase
         $this->actingAs($other)->getJson("/api/trainer/quizzes/{$quizId}")->assertForbidden();
     }
 
-    public function test_submission_downloads_are_scoped_to_owners(): void
+    public function test_legacy_submission_files_are_not_downloadable(): void
     {
-        Storage::fake('local');
         $trainer = $this->user('trainer');
         $student = $this->user('student');
         $batch = $this->batchFor($trainer, $student);
         $assignment = Assignment::create(['batch_id' => $batch->id, 'created_by' => $trainer->id, 'title' => 'A', 'instructions' => 'x', 'due_at' => now()->addDay(), 'status' => 'published']);
-        $this->actingAs($student)->post("/api/student/assignments/{$assignment->id}/submit", ['file' => UploadedFile::fake()->create('work.pdf', 20, 'application/pdf')], ['Accept' => 'application/json'])->assertCreated();
-        $submission = Submission::firstOrFail();
+        $submission = Submission::create([
+            'assignment_id' => $assignment->id,
+            'student_id' => $student->id,
+            'file_path' => 'submissions/legacy.pdf',
+            'file_name' => 'legacy.pdf',
+            'status' => 'submitted',
+            'submitted_at' => now(),
+        ]);
 
-        $this->actingAs($trainer)->get("/api/trainer/submissions/{$submission->id}/download")->assertOk();
-        $this->actingAs($student)->get("/api/student/submissions/{$submission->id}/download")->assertOk();
-        $this->actingAs($this->user('student'))->get("/api/student/submissions/{$submission->id}/download")->assertForbidden();
-        $this->actingAs($this->user('trainer'))->get("/api/trainer/submissions/{$submission->id}/download")->assertForbidden();
+        $this->actingAs($student)->postJson("/api/student/assignments/{$assignment->id}/submit", [
+            'drive_url' => 'https://drive.google.com/file/d/example',
+        ])->assertCreated();
+        $this->assertSame('submissions/legacy.pdf', $submission->fresh()->file_path);
+        $this->actingAs($trainer)->getJson("/api/trainer/submissions/{$submission->id}/download")->assertNotFound();
+        $this->actingAs($student)->getJson("/api/student/submissions/{$submission->id}/download")->assertNotFound();
+    }
+
+    public function test_assignment_submission_accepts_only_http_or_https_drive_links(): void
+    {
+        $trainer = $this->user('trainer');
+        $student = $this->user('student');
+        $batch = $this->batchFor($trainer, $student);
+        $assignment = Assignment::create(['batch_id' => $batch->id, 'created_by' => $trainer->id, 'title' => 'A', 'instructions' => 'x', 'due_at' => now()->addDay(), 'status' => 'published']);
+
+        $this->actingAs($student)->postJson("/api/student/assignments/{$assignment->id}/submit", [
+            'drive_url' => 'javascript:alert(1)',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('drive_url');
+
+        $this->actingAs($student)->postJson("/api/student/assignments/{$assignment->id}/submit", [
+            'drive_url' => 'http://drive.google.com/file/d/example',
+        ])->assertCreated();
     }
 
     public function test_resource_completion_progress_and_scope(): void

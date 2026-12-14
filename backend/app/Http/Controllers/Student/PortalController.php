@@ -43,38 +43,20 @@ class PortalController extends Controller
 
         $data = $request->validate([
             'submission_text' => ['nullable', 'string', 'max:10000'],
-            'drive_url' => ['nullable', 'url', 'max:2048'],
-            'file' => ['nullable', 'file', 'mimetypes:application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip', 'max:10240'],
+            'drive_url' => ['nullable', 'url:http,https', 'max:2048'],
         ]);
-        if (! ($data['submission_text'] ?? null) && ! ($data['drive_url'] ?? null) && ! $request->hasFile('file')) {
-            throw ValidationException::withMessages(['submission' => 'Provide text, a Drive link, or a file.']);
+        if (! ($data['submission_text'] ?? null) && ! ($data['drive_url'] ?? null)) {
+            throw ValidationException::withMessages(['submission' => 'Provide submission text or a Drive link.']);
         }
 
         $existing = Submission::where('assignment_id', $assignment->id)->where('student_id', $studentId)->first();
         abort_if($existing && $existing->status === 'graded', 422, 'This submission has already been graded and can no longer be changed.');
-
-        $filePath = $existing?->file_path;
-        $fileName = $existing?->file_name;
-        $mimeType = $existing?->mime_type;
-        $fileSize = $existing?->file_size;
-        if ($request->hasFile('file')) {
-            $file = $request->file('file');
-            $safeName = str_replace(['/', '\\'], '-', $file->hashName());
-            $filePath = $file->storeAs("submissions/{$assignment->id}/{$studentId}", $safeName, 'local');
-            $fileName = $file->getClientOriginalName();
-            $mimeType = $file->getMimeType();
-            $fileSize = $file->getSize();
-        }
 
         $submission = Submission::updateOrCreate(
             ['assignment_id' => $assignment->id, 'student_id' => $studentId],
             [
                 'submission_text' => $data['submission_text'] ?? null,
                 'drive_url' => $data['drive_url'] ?? null,
-                'file_path' => $filePath,
-                'file_name' => $fileName,
-                'mime_type' => $mimeType,
-                'file_size' => $fileSize,
                 'status' => 'submitted',
                 'submitted_at' => now(),
                 'graded_at' => null,

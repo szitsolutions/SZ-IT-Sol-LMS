@@ -7,7 +7,7 @@ The project is split into a static frontend and a Laravel JSON API backend:
 - The frontend talks to the API over same-origin HTTP requests. It does not access the database.
 - Sanctum authenticates the first-party frontend with secure session cookies and CSRF protection. No tokens are stored in browser storage.
 
-The current implementation preserves the existing database schema and exposes its currently implemented behavior: login/logout, role-aware dashboards, admin summaries and lists, trainer-assigned batches, student enrollments and published learning resources. Modules absent before this separation remain out of scope.
+The application includes role-based dashboards, administration and enrollment management, trainer learning operations, student learning and progress pages, notifications, reports, audit logging, and certificates. Final certificates are issued only through the trainer-submitted result and admin-approval workflow described below.
 
 ## Requirements
 
@@ -19,7 +19,9 @@ The current implementation preserves the existing database schema and exposes it
 
 Node.js is not needed to serve the compiled frontend in production.
 
-## Local setup
+## How to run locally
+
+Do not open files under `frontend/` directly with `file://` or serve that folder with a generic static server. Its Tailwind CSS is source input and must be compiled. Use Vite for development or serve the compiled files from `backend/public/`.
 
 1. Configure the Laravel API:
 
@@ -57,13 +59,14 @@ cd backend
 php artisan db:seed --class=DemoAccountsSeeder
 ```
 
-The seeder is explicit, idempotent, and refuses to run unless `APP_ENV` is `local` or `testing`. Do not use these accounts on a deployed site.
+The seeder is explicit, idempotent, and refuses to run unless `APP_ENV` is `local` or `testing`. Demo credentials are documented in `backend/database/seeders/DemoAccountsSeeder.php` and are for local testing only. Never use them on a deployed site.
 
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin.demo@szitsolutions.test` | `Lms-Demo-Only-2026!` |
-| Trainer | `trainer.demo@szitsolutions.test` | `Lms-Demo-Only-2026!` |
-| Student | `student.demo@szitsolutions.test` | `Lms-Demo-Only-2026!` |
+## Assignment and certificate workflow
+
+- Assignment submissions contain text and/or a Google Drive URL. File uploads and download endpoints are disabled; Drive URLs must use HTTP or HTTPS. Legacy file metadata is retained but is not downloadable.
+- Trainers submit or revise final results only for their own finished batches. Admins approve or reject pending results; rejection requires a note for the trainer.
+- Approval completes the enrollment. A passing result issues or reinstates one certificate; a failing result issues none. Manual certificate issuance is disabled. Public verification remains available at `/certificate.html`.
+- Frontend and API are served from the same origin; no CORS or browser token storage is used.
 
 4. Build and serve the frontend during development:
 
@@ -96,6 +99,12 @@ The seeder is explicit, idempotent, and refuses to run unless `APP_ENV` is `loca
 | GET | `/api/admin/courses` | Admin |
 | GET | `/api/trainer/dashboard` | Trainer; assigned batches only |
 | GET | `/api/student/dashboard` | Student; own active enrollments only |
+| POST | `/api/trainer/final-results` | Trainer; own finished batch |
+| POST | `/api/trainer/final-results/submit-all` | Trainer; eligible students in own finished batch |
+| GET | `/api/admin/final-results` | Admin; filterable result approvals |
+| POST | `/api/admin/final-results/{id}/approve` | Admin; approve and issue certificate for passing results |
+| POST | `/api/admin/final-results/{id}/reject` | Admin; rejection note required |
+| GET | `/api/certificates/verify` | Public certificate verification |
 
 JSON responses use a `data` envelope. Browser requests use same-origin credentials; login first requests `/sanctum/csrf-cookie`. Same-origin hosting does not require CORS, and no permissive cross-origin policy is enabled.
 
@@ -118,12 +127,4 @@ If the hosting provider cannot point a domain document root to `backend/public`,
 
 ## Branding asset
 
-The repository did not contain the official SZ IT Solutions logo. The interface uses the approved palette and a text wordmark; add the original logo asset when it is supplied, without recoloring it.#
----
-## Update (December 2026)
-- Admin: trainer management, course categories, reports with CSV export, settings and audit log.
-- Trainer: quiz builder (single/multiple choice, auto-graded), student progress, submission downloads, attendance deletion.
-- Student: learning-material completion and progress, results, profile and password change.
-- All roles: notifications (announcements, new assignments, grades, certificates), profile, printable verified certificates at `/certificate.html?id=…`.
-- Fixes: course search/filter bug, certificate re-issue kept changing IDs, graded submissions could be overwritten, duplicate quiz answers caused errors, enrollment capacity check now transactional, page-size caps added.
-- See `DEPLOYMENT.md` for the cloud MySQL setup.
+The repository did not contain the official SZ IT Solutions logo. The interface uses the approved palette and a text wordmark; add the original logo asset when it is supplied, without recoloring it.

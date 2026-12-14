@@ -49,7 +49,6 @@ function initLogin() {
     const form = qs('#login-form');
     const notice = qs('#notice');
     const show = (msg) => { notice.textContent = msg; notice.className = 'mt-6 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800'; };
-    api('/api/user').then(({ data }) => window.location.replace(rolePages[data.role] || '/login.html')).catch(() => {});
     qs('[data-toggle-pw]')?.addEventListener('click', (e) => {
         const input = qs('#password'); const hidden = input.type === 'password';
         input.type = hidden ? 'text' : 'password'; e.currentTarget.textContent = hidden ? 'Hide' : 'Show';

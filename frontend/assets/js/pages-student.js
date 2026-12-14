@@ -66,15 +66,10 @@ export const studentPages = {
     'student-assignments'({ main }) {
         const submit = (a, reload) => openForm({ title: `Submit — ${a.title}`, size: 'max-w-xl', submitLabel: 'Submit work', fields: [
             { name: 'submission_text', label: 'Your answer / notes', type: 'textarea', rows: 5 }, { name: 'drive_url', label: 'Link (Google Drive etc.)', type: 'url', placeholder: 'https://…' },
-            { name: 'file', label: 'Attach a file (PDF, Word, PowerPoint, text or ZIP — max 10 MB)', type: 'file' },
         ], values: { submission_text: a.submissions?.[0]?.submission_text, drive_url: a.submissions?.[0]?.drive_url },
         onSubmit: async (p) => {
-            const fd = new FormData();
-            Object.entries(p).forEach(([k, v]) => { if (k !== 'file' && v) fd.append(k, v); });
-            const file = qs('input[type=file]')?.files?.[0];
-            if (file) { if (file.size > 10 * 1024 * 1024) throw new Error('The file is larger than 10 MB.'); fd.append('file', file); }
-            if (!fd.has('submission_text') && !fd.has('drive_url') && !file) throw new Error('Provide text, a link or a file.');
-            await api(`/api/student/assignments/${a.id}/submit`, { method: 'POST', body: fd });
+            if (!p.submission_text && !p.drive_url) throw new Error('Provide submission text or a Drive link.');
+            await api(`/api/student/assignments/${a.id}/submit`, { method: 'POST', body: json(p) });
             toast('Work submitted.'); reload();
         } });
         listPage(main, {
@@ -91,7 +86,7 @@ export const studentPages = {
                 if (key === 'submit') { await submit(a, reload); return; }
                 const s = a.submissions?.[0];
                 openModal({ title: a.title, size: 'max-w-xl', body: `<div class="space-y-3 text-sm"><p class="whitespace-pre-line">${esc(a.instructions)}</p>${safeUrl(a.reference_url) ? `<p><a class="underline" target="_blank" rel="noopener noreferrer" href="${esc(safeUrl(a.reference_url))}">Reference material</a></p>` : ''}<p class="text-chocolate/70">Due ${esc(fmtDateTime(a.due_at))} · ${a.total_marks} marks</p>
-                    ${s ? `<div class="rounded-lg bg-cream p-4"><p class="font-semibold">Your submission ${badge(s.status)}</p><p class="mt-1 text-xs text-chocolate/60">Submitted ${esc(fmtDateTime(s.submitted_at))}</p>${s.file_path ? `<p class="mt-2"><a class="underline" href="/api/student/submissions/${s.id}/download">${esc(s.file_name ?? 'Download your file')}</a></p>` : ''}${s.marks !== null ? `<p class="mt-2 font-semibold">Marks: ${esc(s.marks)} / ${a.total_marks}</p>` : ''}${s.feedback ? `<p class="mt-1">Feedback: ${esc(s.feedback)}</p>` : ''}</div>` : ''}</div>` });
+                    ${s ? `<div class="rounded-lg bg-cream p-4"><p class="font-semibold">Your submission ${badge(s.status)}</p><p class="mt-1 text-xs text-chocolate/60">Submitted ${esc(fmtDateTime(s.submitted_at))}</p>${s.file_path ? `<p class="mt-2 text-xs text-chocolate/60">Legacy attachment retained but downloads are disabled: ${esc(s.file_name ?? 'uploaded file')}</p>` : ''}${s.marks !== null ? `<p class="mt-2 font-semibold">Marks: ${esc(s.marks)} / ${a.total_marks}</p>` : ''}${s.feedback ? `<p class="mt-1">Feedback: ${esc(s.feedback)}</p>` : ''}</div>` : ''}</div>` });
             },
         });
     },
@@ -162,8 +157,11 @@ export const studentPages = {
     async 'student-certificates'({ main }) {
         main.innerHTML = pageHeader('Certificates', 'Your earned certificates of completion.') + skeleton(3);
         try {
-            const { data } = await api('/api/student/certificates');
+            const [{ data }, { data: results }] = await Promise.all([api('/api/student/certificates'), api('/api/student/final-results')]);
             main.innerHTML = pageHeader('Certificates', 'Your earned certificates of completion.') + (data.length ? `<div class="grid gap-5 md:grid-cols-2">${data.map((c) => `<article class="card border-gold/40 p-5"><p class="text-xs font-semibold uppercase tracking-[0.2em] text-gold">Certificate</p><h2 class="mt-1 text-lg font-semibold">${esc(c.batch?.course?.title ?? 'Course')}</h2><p class="mt-1 text-sm text-chocolate/70">Issued ${esc(fmtDate(c.issued_at))}</p><p class="mt-3 font-mono text-xs">${esc(c.identifier)}</p><a class="btn-primary mt-4" target="_blank" rel="noopener" href="/certificate.html?id=${encodeURIComponent(c.identifier)}">View &amp; print</a></article>`).join('')}</div>` : `<div class="card">${emptyState('No certificates yet', 'Complete a course to earn your certificate.')}</div>`);
+            const statusLabel = { not_submitted: 'Not submitted', pending: 'Pending approval', approved: 'Approved', rejected: 'Rejected — contact your trainer to resubmit' };
+            const statusSection = `<section class="mb-6"><h2 class="mb-3 text-lg font-semibold">Final results</h2>${results.length ? `<div class="grid gap-4 sm:grid-cols-2">${results.map((r) => `<article class="card p-5"><div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="font-semibold">${esc(r.course ?? 'Course')}</h3><p class="text-xs text-chocolate/60">${esc(r.batch)}</p></div>${badge(r.status)}</div><p class="mt-3 text-sm">${esc(statusLabel[r.status] ?? 'Pending review')}</p>${r.outcome ? `<p class="mt-1 text-sm text-chocolate/70">Outcome: ${esc(r.outcome)}${r.grade ? ` · ${esc(r.grade)}` : ''}${r.percentage !== null ? ` · ${esc(r.percentage)}%` : ''}</p>` : ''}${r.certificate ? `<a class="btn-primary mt-4 inline-flex" target="_blank" rel="noopener" href="/certificate.html?id=${encodeURIComponent(r.certificate.identifier)}">View &amp; print certificate</a>` : ''}</article>`).join('')}</div>` : `<div class="card">${emptyState('No finished batches yet', 'Final-result status appears after your batch is finished.')}</div>`}</section>`;
+            main.insertAdjacentHTML('beforeend', statusSection);
         } catch (e) { main.innerHTML = pageHeader('Certificates') + errorState(e.message); }
     },
 

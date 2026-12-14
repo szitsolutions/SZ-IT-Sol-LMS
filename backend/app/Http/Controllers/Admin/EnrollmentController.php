@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Batch;
 use App\Models\Enrollment;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class EnrollmentController extends Controller
@@ -67,23 +68,44 @@ class EnrollmentController extends Controller
 
     public function update(EnrollmentRequest $request, Enrollment $enrollment): JsonResponse
     {
-        $old = $enrollment->toArray();
+        $enrollment = DB::transaction(function () use ($request, $enrollment) {
+            $enrollment = Enrollment::query()->lockForUpdate()->findOrFail($enrollment->id);
+            $batchId = $request->integer('batch_id');
+            $status = $request->input('status', $enrollment->status);
+            $batchChanged = $batchId !== $enrollment->batch_id;
+            $reactivated = $enrollment->status !== 'active' && $status === 'active';
+            $old = $enrollment->toArray();
 
-        if ($request->integer('batch_id') !== $enrollment->batch_id) {
-            $duplicate = Enrollment::where('batch_id', $request->integer('batch_id'))
-                ->where('student_id', $enrollment->student_id)
-                ->exists();
-            if ($duplicate) {
-                throw ValidationException::withMessages(['batch_id' => 'This student is already enrolled in the target batch.']);
+            if ($batchChanged || $reactivated) {
+                $batch = Batch::query()->lockForUpdate()->findOrFail($batchId);
+
+                if ($batchChanged && Enrollment::where('batch_id', $batch->id)
+                    ->where('student_id', $enrollment->student_id)
+                    ->whereKeyNot($enrollment->id)
+                    ->exists()) {
+                    throw ValidationException::withMessages(['batch_id' => 'This student is already enrolled in the target batch.']);
+                }
+
+                if ($status === 'active' && $batch->capacity !== null) {
+                    $activeCount = Enrollment::where('batch_id', $batch->id)
+                        ->where('status', 'active')
+                        ->count();
+
+                    if ($activeCount >= $batch->capacity) {
+                        throw ValidationException::withMessages(['batch_id' => 'The batch has reached capacity.']);
+                    }
+                }
             }
-        }
 
-        $enrollment->update([
-            'batch_id' => $request->integer('batch_id'),
-            'status' => $request->input('status', $enrollment->status),
-            'ended_at' => $request->input('status') === 'active' ? null : now(),
-        ]);
-        $this->audit($request, 'enrollment.updated', $enrollment, $old);
+            $enrollment->update([
+                'batch_id' => $batchId,
+                'status' => $status,
+                'ended_at' => $status === 'active' ? null : ($status !== $enrollment->status ? now() : $enrollment->ended_at),
+            ]);
+            $this->audit($request, 'enrollment.updated', $enrollment, $old);
+
+            return $enrollment;
+        });
 
         return response()->json(['data' => $enrollment->load(['student', 'batch.course'])]);
     }

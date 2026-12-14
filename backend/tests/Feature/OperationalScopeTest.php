@@ -78,10 +78,15 @@ class OperationalScopeTest extends TestCase
             'submission_text' => 'My completed reflection.',
         ])->assertCreated();
 
+        $this->actingAs($setup['student'])->postJson("/api/student/assignments/{$assignment->id}/submit", [
+            'drive_url' => 'https://drive.google.com/file/d/example',
+        ])->assertCreated();
+
         $this->assertDatabaseHas('submissions', [
             'assignment_id' => $assignment->id,
             'student_id' => $setup['student']->id,
             'status' => 'submitted',
+            'drive_url' => 'https://drive.google.com/file/d/example',
         ]);
     }
 

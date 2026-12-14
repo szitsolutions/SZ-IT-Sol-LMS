@@ -4,13 +4,10 @@ namespace App\Http\Controllers\Trainer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Batch;
-use App\Models\Submission;
 use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentController extends Controller
 {
@@ -62,11 +59,4 @@ class StudentController extends Controller
         return response()->json(['data' => $rows]);
     }
 
-    public function downloadSubmission(Request $request, Submission $submission): StreamedResponse
-    {
-        abort_unless($submission->assignment->batch->trainer_id === $request->user()->id, 403);
-        abort_unless($submission->file_path && Storage::disk('local')->exists($submission->file_path), 404);
-
-        return Storage::disk('local')->download($submission->file_path, $submission->file_name ?: 'submission');
-    }
 }

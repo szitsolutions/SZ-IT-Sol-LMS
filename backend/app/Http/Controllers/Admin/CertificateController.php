@@ -25,46 +25,7 @@ class CertificateController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'student_id' => ['required', 'integer', 'exists:users,id'],
-            'batch_id' => ['required', 'integer', 'exists:batches,id'],
-            'issued_at' => ['nullable', 'date'],
-        ]);
-
-        $completed = Enrollment::where('student_id', $data['student_id'])
-            ->where('batch_id', $data['batch_id'])
-            ->whereIn('status', ['active', 'completed'])
-            ->exists();
-        abort_unless($completed, 422, 'The student must have an active or completed enrollment.');
-
-        $minAttendance = (int) \App\Support\Settings::get('certificate_min_attendance');
-        if ($minAttendance > 0) {
-            $sessions = \Illuminate\Support\Facades\DB::table('attendance_sessions')->where('batch_id', $data['batch_id'])->count();
-            $statuses = \App\Support\Settings::get('leave_counts_as_present') ? ['present', 'leave'] : ['present'];
-            $attended = \Illuminate\Support\Facades\DB::table('attendance_records')
-                ->join('attendance_sessions', 'attendance_sessions.id', '=', 'attendance_records.attendance_session_id')
-                ->where('attendance_sessions.batch_id', $data['batch_id'])->where('attendance_records.student_id', $data['student_id'])
-                ->whereIn('attendance_records.status', $statuses)->count();
-            $percentage = $sessions ? $attended / $sessions * 100 : 0;
-            abort_if($percentage < $minAttendance, 422, "Attendance is {$percentage}%, below the required {$minAttendance}%.");
-        }
-
-        $existing = Certificate::where('student_id', $data['student_id'])->where('batch_id', $data['batch_id'])->first();
-        $identifier = $existing?->identifier ?? 'SZLMS-'.now()->format('Y').'-'.strtoupper(bin2hex(random_bytes(5)));
-        $certificate = Certificate::updateOrCreate(
-            ['student_id' => $data['student_id'], 'batch_id' => $data['batch_id']],
-            [
-                'issued_by' => $request->user()->id,
-                'identifier' => $identifier,
-                'issued_at' => $data['issued_at'] ?? now()->toDateString(),
-                'status' => 'issued',
-                'public_verification_hash' => hash('sha256', $identifier),
-            ],
-        );
-
-        \App\Support\Notifier::send([$certificate->student_id], 'certificate', 'Certificate issued', 'Your certificate is ready in the Certificates section.');
-
-        return response()->json(['data' => $certificate->load(['student', 'batch.course', 'issuer'])], 201);
+        abort(403, 'Certificates are issued only after an approved final result.');
     }
 
     public function show(Request $request, Certificate $certificate): JsonResponse

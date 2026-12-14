@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TrainerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Student\ProgressController;
+use App\Http\Controllers\Student\FinalResultController as StudentFinalResultController;
 use App\Http\Controllers\Trainer\QuizController;
 use App\Http\Controllers\Trainer\StudentController as TrainerStudentController;
 use App\Http\Controllers\Admin\BatchController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Admin\CertificateController;
 use App\Http\Controllers\Admin\CourseController;
 use App\Http\Controllers\Admin\EnrollmentController;
 use App\Http\Controllers\Admin\FeeController;
+use App\Http\Controllers\Admin\FinalResultController as AdminFinalResultController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DashboardController;
@@ -24,6 +26,7 @@ use App\Http\Controllers\Trainer\AnnouncementController as TrainerAnnouncementCo
 use App\Http\Controllers\Trainer\AssignmentController;
 use App\Http\Controllers\Trainer\AttendanceController;
 use App\Http\Controllers\Trainer\LearningResourceController;
+use App\Http\Controllers\Trainer\FinalResultController as TrainerFinalResultController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -63,6 +66,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/settings', [SettingController::class, 'index']);
         Route::put('/settings', [SettingController::class, 'update']);
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
+        Route::get('/final-results/pending-count', [AdminFinalResultController::class, 'pendingCount']);
+        Route::get('/final-results', [AdminFinalResultController::class, 'index']);
+        Route::post('/final-results/{finalResult}/approve', [AdminFinalResultController::class, 'approve']);
+        Route::post('/final-results/{finalResult}/reject', [AdminFinalResultController::class, 'reject']);
         Route::apiResource('/manage/courses', CourseController::class)->parameters(['courses' => 'course']);
         Route::apiResource('/manage/batches', BatchController::class)->parameters(['batches' => 'batch']);
         Route::apiResource('/manage/enrollments', EnrollmentController::class)->parameters(['enrollments' => 'enrollment']);
@@ -80,7 +87,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('/assignments', AssignmentController::class);
         Route::post('/submissions/{submission}/grade', [AssignmentController::class, 'gradeSubmission']);
         Route::get('/students', [TrainerStudentController::class, 'index']);
-        Route::get('/submissions/{submission}/download', [TrainerStudentController::class, 'downloadSubmission']);
+        Route::get('/final-results', [TrainerFinalResultController::class, 'index']);
+        Route::post('/final-results', [TrainerFinalResultController::class, 'store']);
+        Route::put('/final-results/{finalResult}', [TrainerFinalResultController::class, 'update']);
+        Route::post('/final-results/submit-all', [TrainerFinalResultController::class, 'submitAll']);
         Route::apiResource('/quizzes', QuizController::class);
         Route::post('/quizzes/{quiz}/questions', [QuizController::class, 'storeQuestion']);
         Route::put('/questions/{question}', [QuizController::class, 'updateQuestion']);
@@ -95,7 +105,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/resources/{learningResource}/complete', [ProgressController::class, 'complete']);
         Route::delete('/resources/{learningResource}/complete', [ProgressController::class, 'uncomplete']);
         Route::get('/results', [ProgressController::class, 'results']);
-        Route::get('/submissions/{submission}/download', [ProgressController::class, 'downloadSubmission']);
+        Route::get('/final-results', [StudentFinalResultController::class, 'index']);
         Route::get('/assignments', [PortalController::class, 'assignments']);
         Route::post('/assignments/{assignment}/submit', [PortalController::class, 'submitAssignment']);
         Route::get('/attendance', [PortalController::class, 'attendance']);

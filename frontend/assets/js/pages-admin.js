@@ -226,23 +226,64 @@ export const adminPages = {
 
     'admin-certificates'({ main }) {
         listPage(main, {
-            title: 'Certificates', subtitle: 'Issue and verify certificates of completion.', endpoint: '/api/admin/manage/certificates',
-            empty: ['No certificates issued', 'Issue a certificate once a student completes a batch.'],
+            title: 'Certificates', subtitle: 'Review, revoke or reinstate certificates issued after result approval.', endpoint: '/api/admin/manage/certificates',
+            empty: ['No certificates issued', 'Certificates appear here after a passing final result is approved.'],
             columns: [
                 { label: 'Certificate ID', html: (c) => `<a class="font-mono text-xs underline" target="_blank" rel="noopener" href="/certificate.html?id=${encodeURIComponent(c.identifier)}">${esc(c.identifier)}</a>` },
                 { label: 'Student', html: (c) => esc(c.student?.name ?? '—') }, { label: 'Course', html: (c) => esc(c.batch?.course?.title ?? '—') },
                 { label: 'Issued', html: (c) => fmtDate(c.issued_at) }, { label: 'Status', html: (c) => badge(c.status) },
             ],
-            create: { label: '+ Issue certificate', onClick: (reload) => openForm({ title: 'Issue certificate', size: 'max-w-lg', submitLabel: 'Issue', fields: [
-                { name: 'student_id', label: 'Student', type: 'select', required: true, numeric: true, optionsLoader: studentOpts }, { name: 'batch_id', label: 'Batch', type: 'select', required: true, numeric: true, optionsLoader: batchOpts },
-                { name: 'issued_at', label: 'Issue date', type: 'date' }],
-            onSubmit: async (p) => { await api('/api/admin/manage/certificates', { method: 'POST', body: json(p) }); toast('Certificate issued.'); reload(); } }) },
             actions: (c) => (c.status === 'issued' ? [{ key: 'revoke', label: 'Revoke', danger: true }] : [{ key: 'reinstate', label: 'Reinstate' }]),
             async onAction(key, c, reload) {
                 if (key === 'revoke' && !await confirmDialog('Revoke this certificate? It will no longer verify.', { confirmLabel: 'Revoke' })) return;
                 await api(`/api/admin/manage/certificates/${c.id}`, { method: 'PUT', body: json({ status: key === 'revoke' ? 'revoked' : 'issued' }) }); toast('Certificate updated.'); reload();
             },
         });
+    },
+
+    async 'admin-approvals'({ main }) {
+        main.innerHTML = pageHeader('Result approvals', 'Review final results submitted by trainers.') + skeleton(4);
+        try {
+            const batches = await fetchAll('/api/admin/manage/batches');
+            listPage(main, {
+                title: 'Result approvals', subtitle: 'Approve or return final results before certificates are issued.',
+                endpoint: '/api/admin/final-results',
+                filters: [
+                    { name: 'batch_id', label: 'All batches', options: batches.map((b) => ({ value: b.id, label: `${b.name} — ${b.course?.title ?? ''}` })) },
+                    { name: 'status', label: 'All statuses', options: statuses(['pending', 'approved', 'rejected']) },
+                ],
+                empty: ['No final results found', 'Trainer submissions will appear here for review.'],
+                columns: [
+                    { label: 'Student', html: (r) => `<p class="font-medium">${esc(r.student?.name ?? '—')}</p><p class="text-xs text-chocolate/60">${esc(r.student?.identifier ?? '')}</p>` },
+                    { label: 'Batch / course', html: (r) => `<p>${esc(r.batch?.name ?? '—')}</p><p class="text-xs text-chocolate/60">${esc(r.batch?.course?.title ?? '')}</p>` },
+                    { label: 'Trainer', html: (r) => esc(r.trainer?.name ?? '—') },
+                    { label: 'Outcome', html: (r) => `${esc(r.outcome)}${r.grade ? ` · ${esc(r.grade)}` : ''}${r.percentage !== null ? ` · ${esc(r.percentage)}%` : ''}` },
+                    { label: 'Status', html: (r) => badge(r.status) },
+                    { label: 'Submitted', html: (r) => fmtDateTime(r.submitted_at) },
+                ],
+                actions: (r) => (r.status === 'pending' ? [{ key: 'approve', label: 'Approve' }, { key: 'reject', label: 'Reject', danger: true }] : []),
+                async onAction(key, r, reload) {
+                    if (key === 'approve') {
+                        if (!await confirmDialog(`Approve ${r.student?.name ?? 'this student'}'s ${r.outcome} result?`, { confirmLabel: 'Approve', danger: false })) return;
+                        await api(`/api/admin/final-results/${r.id}/approve`, { method: 'POST', body: json({}) });
+                        toast('Final result approved.'); reload();
+                    } else {
+                        await openForm({
+                            title: `Reject result — ${r.student?.name ?? 'Student'}`,
+                            size: 'max-w-lg',
+                            submitLabel: 'Reject result',
+                            fields: [{ name: 'review_note', label: 'Reason for rejection', type: 'textarea', rows: 4, required: true, help: 'This note is sent to the trainer.' }],
+                            onSubmit: async (p) => {
+                                await api(`/api/admin/final-results/${r.id}/reject`, { method: 'POST', body: json(p) });
+                                toast('Result returned to the trainer.'); reload();
+                            },
+                        });
+                    }
+                },
+            });
+        } catch (e) {
+            main.innerHTML = pageHeader('Result approvals') + errorState(e.message);
+        }
     },
 
     'admin-announcements'({ main }) {

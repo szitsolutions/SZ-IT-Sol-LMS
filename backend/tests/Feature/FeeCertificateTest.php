@@ -46,31 +46,35 @@ class FeeCertificateTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_issue_and_publicly_verify_certificate(): void
+    public function test_approved_final_result_issues_a_publicly_verifiable_certificate(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);
+        $trainer = User::factory()->create(['role' => 'trainer', 'status' => 'active']);
         $student = User::factory()->create(['role' => 'student', 'status' => 'active']);
         $course = Course::create(['title' => 'Certificate Course', 'slug' => 'certificate-course', 'status' => 'active']);
         $batch = Batch::create([
             'course_id' => $course->id,
+            'trainer_id' => $trainer->id,
             'name' => 'Certificate Batch',
             'slug' => 'certificate-batch',
+            'ends_at' => now()->subDay(),
             'status' => 'active',
         ]);
         Enrollment::create([
             'batch_id' => $batch->id,
             'student_id' => $student->id,
-            'status' => 'completed',
-            'ended_at' => now(),
+            'status' => 'active',
         ]);
 
-        $response = $this->actingAs($admin)->postJson('/api/admin/manage/certificates', [
-            'student_id' => $student->id,
+        $result = $this->actingAs($trainer)->postJson('/api/trainer/final-results', [
             'batch_id' => $batch->id,
-            'issued_at' => now()->toDateString(),
-        ]);
-        $response->assertCreated();
-        $identifier = $response->json('data.identifier');
+            'student_id' => $student->id,
+            'outcome' => 'pass',
+        ])->assertOk()->json('data.id');
+        $identifier = $this->actingAs($admin)
+            ->postJson("/api/admin/final-results/{$result}/approve", [])
+            ->assertOk()
+            ->json('data.certificate.identifier');
 
         $this->getJson('/api/certificates/verify?identifier='.$identifier)
             ->assertOk()
